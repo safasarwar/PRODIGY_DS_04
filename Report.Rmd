@@ -1,0 +1,149 @@
+---
+title: "Twitter Sentiment Analysis"
+author: "Safa Sarwar"
+date: "2025-10-17"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+This report presents a sentiment analysis of Twitter data to explore public attitudes toward different brands and topics.  
+The dataset used is the **Twitter Training dataset from Kaggle**, which contains tweets labeled with sentiment and the entity (brand or topic) being discussed.
+
+---
+
+
+## 🧹 Data Cleaning
+The data was cleaned to prepare it for analysis.  
+Cleaning steps included:
+- Converting text to lowercase  
+- Removing punctuation, numbers, and stopwords  
+- Stripping extra spaces  
+- Renaming columns for consistency  
+
+```{r load lib,message=FALSE,warning=FALSE}
+library(tidyverse)
+library(tm)
+library(tidytext)
+library(ggplot2)
+library(wordcloud)
+library(dplyr)
+```
+
+# Load the dataset
+```{r ,message=FALSE,warning=FALSE}
+twitter_data <- read.csv("data/twitter_training.csv", header = TRUE, stringsAsFactors = FALSE)
+```
+
+# Rename columns
+```{r ,message=FALSE,warning=FALSE}
+colnames(twitter_data) <- c("id", "entity", "sentiment", "text")
+```
+
+# Clean text
+```{r ,message=FALSE,warning=FALSE}
+corpus <- Corpus(VectorSource(twitter_data$text))
+corpus <- corpus %>%
+  tm_map(content_transformer(tolower)) %>%
+  tm_map(removePunctuation) %>%
+  tm_map(removeNumbers) %>%
+  tm_map(removeWords, stopwords("english")) %>%
+  tm_map(stripWhitespace)
+```  
+
+```{r ,message=FALSE,warning=FALSE}
+cleaned_text <- data.frame(text = sapply(corpus, as.character),
+                           sentiment = twitter_data$sentiment,
+                           stringsAsFactors = FALSE)
+```
+
+
+
+# Overall Sentiment Analysis
+
+## Sentiment distribution
+
+```{r,echo=FALSE,message=FALSE,warning=FALSE}
+ggplot(cleaned_text, aes(x = sentiment, fill = sentiment)) +
+  geom_bar(show.legend = FALSE) +
+  geom_text(stat = 'count',aes(label = ..count..),
+            position = position_dodge(0.9),vjust = -0.2)+
+  labs(title = "Sentiment Distribution", x = "Sentiment", y = "Count") +
+  theme_minimal()
+```
+
+## Word Clouds for Each Sentiment
+
+```{r,echo=FALSE,message=FALSE,warning=FALSE}
+positive_words <- cleaned_text %>% filter(sentiment == "Positive")
+
+negative_words <- cleaned_text %>% filter(sentiment == "Negative")
+
+wordcloud(positive_words$text, max.words = 100, colors = brewer.pal(8, "Greens"))
+wordcloud(negative_words$text, max.words = 100, colors = brewer.pal(8, "Reds"))
+```
+
+## Sentiment Toward Specific Brands / Topics
+
+```{r,echo=FALSE}
+entity_sentiment <- twitter_data %>%
+group_by(entity, sentiment) %>%
+summarise(count = n(), .groups = "drop")
+
+ggplot(entity_sentiment, aes(x = entity, y = count, fill = sentiment)) +
+geom_bar(stat = "identity", position = "dodge") +
+labs(title = "Public Attitude Toward Each Brand/Topic",
+x = "Entity", y = "Number of Tweets") +
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## Top 5 Most Positive Brands
+
+```{r,echo=FALSE}
+top_positive <- entity_sentiment %>%
+filter(sentiment == "Positive") %>%
+arrange(desc(count)) %>%
+head(5)
+
+ggplot(top_positive, aes(x = reorder(entity, count), y = count, fill = entity)) +
+geom_col(show.legend = FALSE) +
+coord_flip() +
+labs(title = "Top 5 Most Positively Talked-About Brands", x = "Entity", y = "Tweets")
+```
+
+## Top 5 Most Negative Brands
+
+```{r,echo=FALSE}
+top_negative <- entity_sentiment %>%
+filter(sentiment == "Negative") %>%
+arrange(desc(count)) %>%
+head(5)
+
+ggplot(top_negative, aes(x = reorder(entity, count), y = count, fill = entity)) +
+geom_col(show.legend = FALSE) +
+coord_flip() +
+labs(title = "Top 5 Most Negatively Talked-About Brands", x = "Entity", y = "Tweets")
+```
+
+
+# Insights
+
+• Sentiment distribution varies between brands and topics.
+
+• Some entities receive a majority of positive mentions, indicating stronger approval.
+
+• Others have more negative tweets, suggesting public criticism or dissatisfaction.
+
+
+# Conclusion
+
+This project demonstrates how sentiment analysis can uncover public opinion patterns from social media data.
+Brands can use these insights to improve marketing strategies, customer relationships, and reputation management.
+
